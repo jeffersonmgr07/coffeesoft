@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="theme-color" content="#00754A">
+  <title><?= appName ?></title>
+  <?!= include('Styles'); ?>
+</head>
+<body>
+  <div id="public-view" class="public-view">
+    <header class="public-header container">
+      <a class="brand" href="#" aria-label="Inicio Coffee Moments">
+        <span class="brand-mark" aria-hidden="true">CM</span>
+        <span><strong>Coffee Moments</strong><small>Operado con CaféFlow</small></span>
+      </a>
+      <button class="button button-ghost" data-action="focus-login">Ingresar al sistema</button>
+    </header>
+
+    <main class="hero container">
+      <section class="hero-copy">
+        <span class="eyebrow">Operación multisucursal, una sola experiencia</span>
+        <h1>Cada taza, cada caja y cada sucursal bajo control.</h1>
+        <p>Un espacio de trabajo diseñado para que Coffee Moments venda rápido, coordine la barra y tome decisiones con información clara.</p>
+        <div class="hero-points">
+          <span>POS táctil</span><span>Caja por terminal</span><span>Cola de baristas</span><span>Control por sucursal</span>
+        </div>
+      </section>
+
+      <section class="login-card" id="login-card" aria-labelledby="login-title">
+        <div class="login-heading">
+          <span class="status-dot" aria-hidden="true"></span>
+          <div><small>Acceso del equipo</small><h2 id="login-title">Bienvenido</h2></div>
+        </div>
+        <form id="login-form">
+          <label>Correo corporativo
+            <input id="login-email" type="email" autocomplete="username" value="superadmin@coffeemoments.demo" required>
+          </label>
+          <label>PIN
+            <input id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="8" value="1234" required>
+          </label>
+          <button class="button button-primary button-full" type="submit">Ingresar</button>
+        </form>
+        <p class="form-note">Entorno inicial de demostración. Cambia estas credenciales antes de producción.</p>
+      </section>
+    </main>
+
+    <section class="feature-strip">
+      <div class="container feature-grid">
+        <article><b>01</b><h3>Vende sin fricción</h3><p>Productos frecuentes, tamaños y extras a pocos toques.</p></article>
+        <article><b>02</b><h3>Coordina la preparación</h3><p>La barra recibe pedidos claros y ordenados por antigüedad.</p></article>
+        <article><b>03</b><h3>Compara sucursales</h3><p>Usuarios y administradores ven únicamente su alcance autorizado.</p></article>
+      </div>
+    </section>
+  </div>
+
+  <div id="app-view" class="app-layout hidden">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-mark">CM</span>
+        <span><strong id="sidebar-company">Coffee Moments</strong><small>CaféFlow <?= appVersion ?></small></span>
+      </div>
+      <nav id="main-nav" aria-label="Navegación principal">
+        <button data-view="dashboard"><span class="nav-icon">D</span>Resumen</button>
+        <button data-view="pos"><span class="nav-icon">P</span>Punto de venta</button>
+        <button data-view="kds"><span class="nav-icon">K</span>Barra / KDS</button>
+        <button data-view="branches"><span class="nav-icon">S</span>Sucursales</button>
+      </nav>
+      <div class="sidebar-footer">
+        <div class="user-mini"><span id="user-avatar">CM</span><div><strong id="user-name">Usuario</strong><small id="user-role">Rol</small></div></div>
+        <button class="icon-button" data-action="logout" title="Cerrar sesión" aria-label="Cerrar sesión">↗</button>
+      </div>
+    </aside>
+
+    <main class="workspace">
+      <header class="topbar">
+        <button class="menu-toggle" data-action="toggle-menu" aria-label="Abrir menú">☰</button>
+        <div><small id="view-kicker">Operación</small><h1 id="view-title">Resumen</h1></div>
+        <div class="topbar-actions">
+          <label class="branch-control"><span>Sucursal</span><select id="branch-selector"></select></label>
+          <span class="live-pill"><i></i> En línea</span>
+        </div>
+      </header>
+
+      <section id="view-dashboard" class="view"></section>
+
+      <section id="view-pos" class="view hidden">
+        <div class="pos-toolbar">
+          <div class="search-box"><span>⌕</span><input id="product-search" type="search" placeholder="Buscar producto o SKU"></div>
+          <select id="terminal-selector" aria-label="Terminal"></select>
+          <button class="button button-secondary" data-action="cash">Caja</button>
+        </div>
+        <div id="category-tabs" class="category-tabs"></div>
+        <div class="pos-grid">
+          <div id="product-grid" class="product-grid"></div>
+          <aside class="cart-panel">
+            <div class="cart-head"><div><small>Pedido actual</small><h2>Carrito</h2></div><span id="cart-count" class="count-badge">0</span></div>
+            <div id="cart-items" class="cart-items"></div>
+            <div class="cart-summary">
+              <div><span>Subtotal estimado</span><strong id="cart-subtotal">S/ 0.00</strong></div>
+              <small>El servidor recalculará precios e impuestos antes de cobrar.</small>
+              <button class="button button-primary button-full" id="checkout-button" data-action="checkout" disabled>Cobrar pedido</button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <section id="view-kds" class="view hidden">
+        <div class="section-actions"><p>Pedidos activos de la sucursal, ordenados por antigüedad.</p><button class="button button-secondary" data-action="refresh-kds">Actualizar</button></div>
+        <div id="kds-board" class="kds-board"></div>
+      </section>
+
+      <section id="view-branches" class="view hidden">
+        <div class="section-actions"><p>Sucursales visibles según el alcance del usuario.</p><span class="soft-badge">Vista inicial</span></div>
+        <div id="branch-grid" class="branch-grid"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="customizer-dialog" class="dialog customizer-dialog">
+    <form class="dialog-shell" id="customizer-form">
+      <div class="dialog-head"><div><small>Personalizar bebida</small><h2 id="customizer-title">Producto</h2></div><button class="icon-button" type="button" data-action="close-dialog" aria-label="Cerrar">×</button></div>
+      <div id="customizer-body" class="dialog-body"></div>
+      <div class="dialog-actions"><button class="button button-ghost" type="button" data-action="close-dialog">Cancelar</button><button class="button button-primary" id="customizer-add" type="submit">Agregar al pedido</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="cash-dialog" class="dialog">
+    <form class="dialog-shell" id="cash-form">
+      <div class="dialog-head"><div><small>Control de terminal</small><h2 id="cash-title">Caja</h2></div><button class="icon-button" type="button" data-action="close-dialog">×</button></div>
+      <div class="dialog-body">
+        <div id="cash-status-card" class="info-card"></div>
+        <label id="cash-amount-label">Monto
+          <input id="cash-amount" type="number" min="0" step="0.01" inputmode="decimal" value="100.00" required>
+        </label>
+      </div>
+      <div class="dialog-actions"><button class="button button-ghost" type="button" data-action="close-dialog">Cancelar</button><button class="button button-primary" id="cash-submit" type="submit">Continuar</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="checkout-dialog" class="dialog">
+    <form class="dialog-shell" id="checkout-form">
+      <div class="dialog-head"><div><small>Confirmar cobro</small><h2>Finalizar pedido</h2></div><button class="icon-button" type="button" data-action="close-dialog">×</button></div>
+      <div class="dialog-body">
+        <label>Nombre del cliente (opcional)<input id="checkout-customer" maxlength="80" placeholder="Ej. Andrea"></label>
+        <label>Canal<select id="checkout-channel"><option value="IN_STORE">Salón</option><option value="TAKEAWAY">Para llevar</option><option value="PICKUP">Recojo</option></select></label>
+        <fieldset><legend>Medio de pago</legend><div class="payment-options"><label><input type="radio" name="payment" value="CASH" checked> Efectivo</label><label><input type="radio" name="payment" value="CARD"> Tarjeta</label><label><input type="radio" name="payment" value="YAPE"> Yape</label><label><input type="radio" name="payment" value="PLIN"> Plin</label></div></fieldset>
+        <div class="checkout-total"><span>Total estimado</span><strong id="checkout-total">S/ 0.00</strong></div>
+      </div>
+      <div class="dialog-actions"><button class="button button-ghost" type="button" data-action="close-dialog">Volver</button><button class="button button-primary" id="confirm-payment" type="submit">Confirmar cobro</button></div>
+    </form>
+  </dialog>
+
+  <div id="loading-overlay" class="loading-overlay hidden" aria-live="polite"><div class="spinner"></div><p id="loading-text">Procesando…</p></div>
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <?!= include('Scripts'); ?>
+</body>
+</html>

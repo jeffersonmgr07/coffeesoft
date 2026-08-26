@@ -1,0 +1,464 @@
+<script>
+(() => {
+  'use strict';
+
+  const state = {
+    token: sessionStorage.getItem('cafeflow_token') || '',
+    bootstrap: null,
+    selectedBranchId: '',
+    currentView: 'dashboard',
+    catalog: { categories: [], products: [] },
+    selectedCategory: 'ALL',
+    search: '',
+    cart: [],
+    customizerProduct: null,
+    cashStatus: null,
+    pendingOrderKey: ''
+  };
+
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  const hasPermission = permission => state.bootstrap && (state.bootstrap.permissions.includes('*') || state.bootstrap.permissions.includes(permission));
+
+  document.addEventListener('DOMContentLoaded', init);
+
+  async function init() {
+    bindEvents();
+    if (state.token) {
+      try {
+        await bootstrapApp();
+      } catch (error) {
+        clearSession();
+        setLoading(false);
+      }
+    }
+  }
+
+  function bindEvents() {
+    $('#login-form').addEventListener('submit', handleLogin);
+    $('[data-action="focus-login"]').addEventListener('click', () => $('#login-email').focus());
+    document.addEventListener('click', handleActionClick);
+    $('#branch-selector').addEventListener('change', handleBranchChange);
+    $('#terminal-selector').addEventListener('change', refreshCashStatus);
+    $('#product-search').addEventListener('input', event => { state.search = event.target.value.trim().toLowerCase(); renderProducts(); });
+    $('#customizer-form').addEventListener('submit', handleCustomizerSubmit);
+    $('#cash-form').addEventListener('submit', handleCashSubmit);
+    $('#checkout-form').addEventListener('submit', handleCheckoutSubmit);
+  }
+
+  async function handleLogin(event) {
+    event.preventDefault();
+    setLoading(true, 'Validando acceso…');
+    try {
+      const response = await server('apiLogin', { email: $('#login-email').value, pin: $('#login-pin').value });
+      assertResponse(response);
+      state.token = response.data.token;
+      sessionStorage.setItem('cafeflow_token', state.token);
+      await bootstrapApp();
+      toast('Sesión iniciada correctamente.');
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function bootstrapApp() {
+    setLoading(true, 'Preparando tu espacio…');
+    const response = await server('apiBootstrap', state.token);
+    assertResponse(response);
+    state.bootstrap = response.data;
+    state.selectedBranchId = state.bootstrap.allBranches ? 'ALL' : (state.bootstrap.branches[0]?.id || '');
+    applyBrand();
+    renderShell();
+    $('#public-view').classList.add('hidden');
+    $('#app-view').classList.remove('hidden');
+    const firstView = hasPermission('dashboard.view') ? 'dashboard' : hasPermission('kds.view') ? 'kds' : 'branches';
+    await navigate(firstView);
+    setLoading(false);
+  }
+
+  function applyBrand() {
+    const company = state.bootstrap.company;
+    if (!company) return;
+    document.documentElement.style.setProperty('--green', company.primaryColor || '#00754A');
+    document.documentElement.style.setProperty('--gold', company.secondaryColor || '#C99A4A');
+    $('#sidebar-company').textContent = company.tradeName;
+  }
+
+  function renderShell() {
+    const { user, branches, allBranches } = state.bootstrap;
+    $('#user-name').textContent = user.name;
+    $('#user-role').textContent = roleLabel(user.roleCode);
+    $('#user-avatar').textContent = initials(user.name);
+    const selector = $('#branch-selector');
+    selector.innerHTML = '';
+    if (allBranches) selector.add(new Option('Todas las sucursales', 'ALL'));
+    branches.forEach(branch => selector.add(new Option(branch.name, branch.id)));
+    selector.value = state.selectedBranchId;
+
+    const rules = {
+      dashboard: hasPermission('dashboard.view'),
+      pos: hasPermission('pos.use'),
+      kds: hasPermission('kds.view'),
+      branches: hasPermission('branches.view') || state.bootstrap.allBranches
+    };
+    $$('#main-nav [data-view]').forEach(button => button.classList.toggle('hidden', !rules[button.dataset.view]));
+    renderBranches();
+    renderTerminalSelector();
+  }
+
+  async function handleActionClick(event) {
+    const target = event.target.closest('[data-action], [data-view], [data-product-id], [data-cart-remove], [data-category], [data-order-advance]');
+    if (!target) return;
+    if (target.dataset.view) return navigate(target.dataset.view);
+    if (target.dataset.productId) return chooseProduct(target.dataset.productId);
+    if (target.dataset.cartRemove) return removeCartItem(Number(target.dataset.cartRemove));
+    if (target.dataset.category) { state.selectedCategory = target.dataset.category; renderCategories(); renderProducts(); return; }
+    if (target.dataset.orderAdvance) return advanceOrder(target.dataset.orderAdvance);
+    const actions = {
+      logout: logout,
+      'toggle-menu': () => $('#sidebar').classList.toggle('open'),
+      'close-dialog': () => target.closest('dialog')?.close(),
+      cash: showCashDialog,
+      checkout: showCheckout,
+      'refresh-kds': loadKds
+    };
+    if (actions[target.dataset.action]) actions[target.dataset.action]();
+  }
+
+  async function navigate(viewName) {
+    if ((viewName === 'pos' || viewName === 'kds') && state.selectedBranchId === 'ALL') {
+      toast('Selecciona una sucursal específica para continuar.', 'error');
+      return;
+    }
+    state.currentView = viewName;
+    $$('.view').forEach(view => view.classList.add('hidden'));
+    $('#view-' + viewName).classList.remove('hidden');
+    $$('#main-nav [data-view]').forEach(button => button.classList.toggle('active', button.dataset.view === viewName));
+    const titles = { dashboard: ['Visión del día', 'Resumen'], pos: ['Venta en sucursal', 'Punto de venta'], kds: ['Producción en tiempo real', 'Barra / KDS'], branches: ['Estructura operativa', 'Sucursales'] };
+    $('#view-kicker').textContent = titles[viewName][0];
+    $('#view-title').textContent = titles[viewName][1];
+    $('#sidebar').classList.remove('open');
+    if (viewName === 'dashboard') await loadDashboard();
+    if (viewName === 'pos') await loadPos();
+    if (viewName === 'kds') await loadKds();
+  }
+
+  async function handleBranchChange(event) {
+    state.selectedBranchId = event.target.value;
+    state.cart = [];
+    state.catalog = { categories: [], products: [] };
+    renderCart();
+    renderTerminalSelector();
+    if ((state.currentView === 'pos' || state.currentView === 'kds') && state.selectedBranchId === 'ALL') {
+      await navigate('dashboard');
+    } else {
+      await navigate(state.currentView);
+    }
+  }
+
+  async function loadDashboard() {
+    setViewBusy('#view-dashboard');
+    try {
+      const response = await server('apiGetDashboard', state.token, state.selectedBranchId);
+      assertResponse(response);
+      renderDashboard(response.data);
+    } catch (error) {
+      renderError('#view-dashboard', error);
+    }
+  }
+
+  function renderDashboard(data) {
+    const branchMap = Object.fromEntries(state.bootstrap.branches.map(branch => [branch.id, branch.name]));
+    const kpis = [
+      ['Ventas de hoy', money(data.kpis.salesCents)],
+      ['Transacciones', String(data.kpis.transactions)],
+      ['Ticket promedio', money(data.kpis.averageTicketCents)],
+      ['Pedidos activos', String(data.kpis.activeQueue)],
+      ['Cajas abiertas', String(data.kpis.openShifts)]
+    ];
+    $('#view-dashboard').innerHTML = `
+      <div class="kpi-grid">${kpis.map(item => `<article class="kpi-card"><small>${escapeHtml(item[0])}</small><strong>${escapeHtml(item[1])}</strong></article>`).join('')}</div>
+      <section class="panel"><div class="panel-head"><div><h2>Actividad reciente</h2><p>Últimos pedidos del alcance seleccionado.</p></div><span class="soft-badge">Actualizado ahora</span></div>
+      <div class="data-list">${data.recentOrders.length ? data.recentOrders.map(order => `<div class="data-row"><strong>${escapeHtml(order.orderNumber)}</strong><small>${escapeHtml(branchMap[order.branchId] || '')}</small><span class="status-badge ${order.status}">${statusLabel(order.status)}</span><strong>${money(order.totalCents)}</strong></div>`).join('') : '<div class="empty-state">Aún no hay pedidos registrados en este alcance.</div>'}</div></section>`;
+  }
+
+  async function loadPos() {
+    setLoading(true, 'Cargando catálogo…');
+    try {
+      const response = await server('apiGetCatalog', state.token, state.selectedBranchId);
+      assertResponse(response);
+      state.catalog = response.data;
+      state.selectedCategory = 'ALL';
+      renderCategories();
+      renderProducts();
+      renderCart();
+      await refreshCashStatus();
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderTerminalSelector() {
+    const selector = $('#terminal-selector');
+    const terminals = (state.bootstrap?.terminals || []).filter(terminal => terminal.branchId === state.selectedBranchId);
+    selector.innerHTML = terminals.length ? terminals.map(terminal => `<option value="${escapeAttr(terminal.id)}">${escapeHtml(terminal.name)}</option>`).join('') : '<option value="">Sin terminal</option>';
+  }
+
+  function renderCategories() {
+    $('#category-tabs').innerHTML = [{ id: 'ALL', name: 'Todos' }, ...state.catalog.categories].map(category => `<button data-category="${escapeAttr(category.id)}" class="${state.selectedCategory === category.id ? 'active' : ''}">${escapeHtml(category.name)}</button>`).join('');
+  }
+
+  function renderProducts() {
+    const products = state.catalog.products.filter(product => (state.selectedCategory === 'ALL' || product.categoryId === state.selectedCategory) && (`${product.name} ${product.sku}`.toLowerCase().includes(state.search)));
+    $('#product-grid').innerHTML = products.length ? products.map(product => `<button class="product-card" data-product-id="${escapeAttr(product.id)}"><span class="product-visual">${escapeHtml(product.shortName.slice(0, 2).toUpperCase())}</span><h3>${escapeHtml(product.name)}</h3><p>${escapeHtml(product.description)}</p><strong>Desde ${money(product.priceCents)}</strong></button>`).join('') : '<div class="empty-state">No encontramos productos con ese filtro.</div>';
+  }
+
+  function chooseProduct(productId) {
+    const product = state.catalog.products.find(item => item.id === productId);
+    if (!product) return;
+    if (!product.modifierGroups.length) {
+      addCartItem(product, []);
+      return;
+    }
+    state.customizerProduct = product;
+    $('#customizer-title').textContent = product.name;
+    $('#customizer-body').innerHTML = product.modifierGroups.map(group => {
+      const type = group.maxSelect === 1 ? 'radio' : 'checkbox';
+      return `<section class="modifier-group"><h3>${escapeHtml(group.name)} ${group.required ? '<span class="soft-badge">Obligatorio</span>' : ''}</h3><small>Selecciona ${group.minSelect}${group.maxSelect > group.minSelect ? ` a ${group.maxSelect}` : ''} opción(es).</small><div class="option-grid">${group.options.map((option, index) => `<label class="option-card"><input type="${type}" name="group_${escapeAttr(group.id)}" value="${escapeAttr(option.id)}" ${group.required && index === 0 ? 'checked' : ''}> <span>${escapeHtml(option.name)}${option.priceDeltaCents ? ` · +${money(option.priceDeltaCents)}` : ''}</span></label>`).join('')}</div></section>`;
+    }).join('');
+    $('#customizer-dialog').showModal();
+  }
+
+  function handleCustomizerSubmit(event) {
+    event.preventDefault();
+    const product = state.customizerProduct;
+    if (!product) return;
+    const selected = $$('input:checked', $('#customizer-body')).map(input => input.value);
+    for (const group of product.modifierGroups) {
+      const groupIds = group.options.map(option => option.id);
+      const count = selected.filter(id => groupIds.includes(id)).length;
+      if (count < group.minSelect || count > group.maxSelect) {
+        toast(`Revisa la selección de ${group.name}.`, 'error');
+        return;
+      }
+    }
+    addCartItem(product, selected);
+    $('#customizer-dialog').close();
+  }
+
+  function addCartItem(product, modifierIds) {
+    const optionMap = {};
+    product.modifierGroups.forEach(group => group.options.forEach(option => optionMap[option.id] = option));
+    const selectedOptions = modifierIds.map(id => optionMap[id]).filter(Boolean);
+    const modifierCents = selectedOptions.reduce((sum, option) => sum + option.priceDeltaCents, 0);
+    state.cart.push({ productId: product.id, name: product.name, quantity: 1, unitPriceCents: product.priceCents, modifierOptionIds: modifierIds, modifiers: selectedOptions.map(option => option.name), lineTotalCents: product.priceCents + modifierCents, notes: '' });
+    renderCart();
+    toast(`${product.shortName} agregado.`);
+  }
+
+  function removeCartItem(index) {
+    state.cart.splice(index, 1);
+    renderCart();
+  }
+
+  function renderCart() {
+    const total = cartTotal();
+    $('#cart-count').textContent = state.cart.length;
+    $('#cart-subtotal').textContent = money(total);
+    $('#checkout-total').textContent = money(total);
+    $('#checkout-button').disabled = !state.cart.length;
+    $('#cart-items').innerHTML = state.cart.length ? state.cart.map((item, index) => `<article class="cart-item"><div><h4>${item.quantity}× ${escapeHtml(item.name)}</h4><p>${item.modifiers.length ? escapeHtml(item.modifiers.join(', ')) : 'Sin personalizaciones'}</p><button data-cart-remove="${index}">Quitar</button></div><strong>${money(item.lineTotalCents)}</strong></article>`).join('') : '<div class="empty-state">El pedido está vacío.<br>Selecciona un producto.</div>';
+  }
+
+  async function refreshCashStatus() {
+    const terminalId = $('#terminal-selector').value;
+    if (!terminalId || state.selectedBranchId === 'ALL') { state.cashStatus = null; return; }
+    try {
+      const response = await server('apiGetCashStatus', state.token, state.selectedBranchId, terminalId);
+      assertResponse(response);
+      state.cashStatus = response.data;
+    } catch (error) {
+      state.cashStatus = null;
+    }
+  }
+
+  async function showCashDialog() {
+    await refreshCashStatus();
+    const open = state.cashStatus?.open;
+    $('#cash-title').textContent = open ? 'Cerrar caja' : 'Abrir caja';
+    $('#cash-amount-label').childNodes[0].textContent = open ? 'Monto contado ' : 'Fondo inicial ';
+    $('#cash-status-card').innerHTML = open ? `<strong>Caja abierta</strong><br>Desde ${dateTime(state.cashStatus.shift.openedAt)} · Fondo ${money(state.cashStatus.shift.openingAmountCents)}` : '<strong>Caja cerrada</strong><br>Ingresa el fondo inicial para comenzar a vender.';
+    $('#cash-submit').textContent = open ? 'Cerrar caja' : 'Abrir caja';
+    $('#cash-amount').value = open ? '0.00' : '100.00';
+    $('#cash-dialog').showModal();
+  }
+
+  async function handleCashSubmit(event) {
+    event.preventDefault();
+    const terminalId = $('#terminal-selector').value;
+    if (!terminalId) return toast('Selecciona una terminal.', 'error');
+    const amountCents = Math.round(Number($('#cash-amount').value) * 100);
+    const isOpen = state.cashStatus?.open;
+    $('#cash-dialog').close();
+    setLoading(true, isOpen ? 'Cerrando caja…' : 'Abriendo caja…');
+    try {
+      const payload = { branchId: state.selectedBranchId, terminalId, ...(isOpen ? { countedAmountCents: amountCents } : { openingAmountCents: amountCents }) };
+      const response = await server(isOpen ? 'apiCloseCashShift' : 'apiOpenCashShift', state.token, payload);
+      assertResponse(response);
+      await refreshCashStatus();
+      toast(isOpen ? `Caja cerrada. Diferencia: ${money(response.data.differenceCents)}` : 'Caja abierta correctamente.');
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function showCheckout() {
+    if (!state.cart.length) return;
+    await refreshCashStatus();
+    if (!state.cashStatus?.open) {
+      toast('Abre la caja antes de cobrar.', 'error');
+      return showCashDialog();
+    }
+    $('#checkout-total').textContent = money(cartTotal());
+    $('#checkout-dialog').showModal();
+  }
+
+  async function handleCheckoutSubmit(event) {
+    event.preventDefault();
+    const payment = $('input[name="payment"]:checked').value;
+    state.pendingOrderKey = state.pendingOrderKey || makeUuid();
+    $('#checkout-dialog').close();
+    setLoading(true, 'Registrando pedido…');
+    try {
+      const response = await server('apiCreateOrder', state.token, {
+        branchId: state.selectedBranchId,
+        terminalId: $('#terminal-selector').value,
+        idempotencyKey: state.pendingOrderKey,
+        channel: $('#checkout-channel').value,
+        customerName: $('#checkout-customer').value,
+        paymentMethod: payment,
+        items: state.cart.map(item => ({ productId: item.productId, quantity: item.quantity, modifierOptionIds: item.modifierOptionIds, notes: item.notes }))
+      });
+      assertResponse(response);
+      state.cart = [];
+      state.pendingOrderKey = '';
+      $('#checkout-customer').value = '';
+      renderCart();
+      toast(`Pedido ${response.data.orderNumber} cobrado por ${money(response.data.totalCents)}.`);
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function loadKds() {
+    setViewBusy('#kds-board');
+    try {
+      const response = await server('apiGetKds', state.token, state.selectedBranchId);
+      assertResponse(response);
+      renderKds(response.data);
+    } catch (error) {
+      renderError('#kds-board', error);
+    }
+  }
+
+  function renderKds(orders) {
+    $('#kds-board').innerHTML = orders.length ? orders.map(order => `<article class="kds-card ${order.status}"><div class="kds-head"><div><h3>${escapeHtml(order.orderNumber)}</h3><small>${escapeHtml(order.customerName || channelLabel(order.channel))}</small></div><span class="status-badge ${order.status}">${statusLabel(order.status)}</span></div>${order.items.map(item => `<div class="kds-item"><strong>${item.quantity}× ${escapeHtml(item.name)}</strong>${item.modifiers.length ? `<p>${escapeHtml(item.modifiers.join(', '))}</p>` : ''}${item.notes ? `<p>Nota: ${escapeHtml(item.notes)}</p>` : ''}</div>`).join('')}<button class="button button-primary" data-order-advance="${escapeAttr(order.id)}">${order.status === 'PAID' ? 'Iniciar preparación' : order.status === 'IN_PREPARATION' ? 'Marcar listo' : 'Entregar'}</button></article>`).join('') : '<div class="empty-state">La barra está al día. No hay pedidos pendientes.</div>';
+  }
+
+  async function advanceOrder(orderId) {
+    setLoading(true, 'Actualizando pedido…');
+    try {
+      const response = await server('apiUpdateOrderStatus', state.token, { orderId, branchId: state.selectedBranchId });
+      assertResponse(response);
+      toast(`${response.data.orderNumber}: ${statusLabel(response.data.status)}.`);
+      await loadKds();
+    } catch (error) {
+      toast(error.message, 'error');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  function renderBranches() {
+    if (!state.bootstrap) return;
+    $('#branch-grid').innerHTML = state.bootstrap.branches.map(branch => {
+      const terminals = state.bootstrap.terminals.filter(terminal => terminal.branchId === branch.id).length;
+      return `<article class="branch-card"><span class="branch-icon">${escapeHtml(branch.code)}</span><h3>${escapeHtml(branch.name)}</h3><p>${escapeHtml(branch.address)} · ${escapeHtml(branch.district)}</p><div class="branch-meta"><span>${terminals} terminal(es)</span><span class="status-badge READY">Activa</span></div></article>`;
+    }).join('');
+  }
+
+  async function logout() {
+    try { await server('apiLogout', state.token); } catch (_) {}
+    clearSession();
+    location.reload();
+  }
+
+  function clearSession() {
+    state.token = '';
+    sessionStorage.removeItem('cafeflow_token');
+    $('#public-view').classList.remove('hidden');
+    $('#app-view').classList.add('hidden');
+  }
+
+  function server(functionName, ...args) {
+    return new Promise((resolve, reject) => {
+      if (!window.google?.script?.run) return reject(new Error('Abre esta interfaz desde el despliegue de Google Apps Script.'));
+      const runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(error => reject(new Error(error.message || 'Error de comunicación.')));
+      runner[functionName](...args);
+    });
+  }
+
+  function assertResponse(response) {
+    if (!response?.ok) {
+      const error = new Error(response?.error?.message || 'No pudimos completar la operación.');
+      error.code = response?.error?.code;
+      if (error.code === 'SESSION_EXPIRED') clearSession();
+      throw error;
+    }
+    return response.data;
+  }
+
+  function setLoading(show, text = 'Procesando…') {
+    $('#loading-text').textContent = text;
+    $('#loading-overlay').classList.toggle('hidden', !show);
+  }
+
+  function setViewBusy(selector) {
+    $(selector).innerHTML = '<div class="empty-state">Cargando información…</div>';
+  }
+
+  function renderError(selector, error) {
+    $(selector).innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`;
+  }
+
+  function toast(message, type = 'success') {
+    const element = document.createElement('div');
+    element.className = `toast ${type}`;
+    element.textContent = message;
+    $('#toast-region').append(element);
+    setTimeout(() => element.remove(), 4200);
+  }
+
+  function money(cents) {
+    return new Intl.NumberFormat('es-PE', { style: 'currency', currency: state.bootstrap?.company?.currency || 'PEN' }).format(Number(cents || 0) / 100);
+  }
+
+  function cartTotal() { return state.cart.reduce((sum, item) => sum + item.lineTotalCents, 0); }
+  function initials(name) { return String(name || 'CM').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
+  function makeUuid() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
+  function dateTime(iso) { return new Intl.DateTimeFormat('es-PE', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(iso)); }
+  function roleLabel(code) { return ({ SUPER_ADMIN: 'Superadministrador', ADMIN_GENERAL: 'Administrador general', ADMIN_BRANCH: 'Administrador de sucursal', SUPERVISOR: 'Supervisor', CASHIER: 'Cajero / vendedor', BARISTA: 'Barista' })[code] || code; }
+  function statusLabel(status) { return ({ PAID: 'Pagado', IN_PREPARATION: 'Preparando', READY: 'Listo', DELIVERED: 'Entregado', CANCELLED: 'Cancelado', FAILED: 'Error' })[status] || status; }
+  function channelLabel(channel) { return ({ IN_STORE: 'Salón', TAKEAWAY: 'Para llevar', PICKUP: 'Recojo' })[channel] || channel; }
+  function escapeHtml(value) { const div = document.createElement('div'); div.textContent = String(value ?? ''); return div.innerHTML; }
+  function escapeAttr(value) { return escapeHtml(value).replace(/"/g, '&quot;'); }
+})();
+</script>

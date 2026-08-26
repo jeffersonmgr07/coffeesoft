@@ -1,0 +1,61 @@
+const APP_CONFIG = Object.freeze({
+  productName: 'CaféFlow',
+  demoCompanyName: 'Coffee Moments',
+  version: '0.2.0',
+  schemaVersion: '1.0.0',
+  locale: 'es-PE',
+  timeZone: 'America/Lima',
+  currency: 'PEN',
+  sessionHours: 8,
+  taxRateBps: 1800,
+  databaseProperty: 'DATABASE_SPREADSHEET_ID'
+});
+
+const SHEETS = Object.freeze({
+  CONFIG: 'CONFIG',
+  COMPANY: 'COMPANY',
+  SCHEMA_MIGRATIONS: 'SCHEMA_MIGRATIONS',
+  USERS: 'USERS',
+  USER_BRANCHES: 'USER_BRANCHES',
+  ROLES: 'ROLES',
+  ROLE_PERMISSIONS: 'ROLE_PERMISSIONS',
+  SESSIONS: 'SESSIONS',
+  BRANCHES: 'BRANCHES',
+  TERMINALS: 'TERMINALS',
+  CATEGORIES: 'CATEGORIES',
+  PRODUCTS: 'PRODUCTS',
+  MODIFIER_GROUPS: 'MODIFIER_GROUPS',
+  MODIFIER_OPTIONS: 'MODIFIER_OPTIONS',
+  PRODUCT_MODIFIER_GROUPS: 'PRODUCT_MODIFIER_GROUPS',
+  PRODUCT_AVAILABILITY: 'PRODUCT_AVAILABILITY',
+  CASH_SHIFTS: 'CASH_SHIFTS',
+  ORDERS: 'ORDERS',
+  ORDER_ITEMS: 'ORDER_ITEMS',
+  ORDER_ITEM_MODIFIERS: 'ORDER_ITEM_MODIFIERS',
+  ORDER_STATUS_HISTORY: 'ORDER_STATUS_HISTORY',
+  PAYMENTS: 'PAYMENTS',
+  IDEMPOTENCY_KEYS: 'IDEMPOTENCY_KEYS',
+  AUDIT_LOG: 'AUDIT_LOG',
+  ERROR_LOG: 'ERROR_LOG'
+});
+
+const ORDER_STATUS = Object.freeze({
+  PAID: 'PAID',
+  IN_PREPARATION: 'IN_PREPARATION',
+  READY: 'READY',
+  DELIVERED: 'DELIVERED',
+  CANCELLED: 'CANCELLED',
+  FAILED: 'FAILED'
+});
+
+const PERMISSIONS = Object.freeze({
+  DASHBOARD_VIEW: 'dashboard.view',
+  BRANCHES_VIEW: 'branches.view',
+  POS_USE: 'pos.use',
+  CASH_OPEN: 'cash.open',
+  CASH_CLOSE: 'cash.close',
+  KDS_VIEW: 'kds.view',
+  KDS_UPDATE: 'kds.update',
+  USERS_MANAGE: 'users.manage',
+  SETTINGS_MANAGE: 'settings.manage'
+});
