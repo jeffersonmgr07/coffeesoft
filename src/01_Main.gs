@@ -3,7 +3,7 @@ function doGet() {
   template.appName = APP_CONFIG.productName;
   template.appVersion = APP_CONFIG.version;
   return template.evaluate()
-    .setTitle(APP_CONFIG.productName + ' · Coffee Moments')
+    .setTitle(APP_CONFIG.productName + ' · Coffee Bucks')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.DEFAULT)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover');
 }
@@ -86,4 +86,3 @@ function apiUpdateOrderStatus(token, payload) {
     return updateOrderStatus_(context, payload || {});
   });
 }
-

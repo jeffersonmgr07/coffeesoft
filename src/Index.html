@@ -10,9 +10,8 @@
 <body>
   <div id="public-view" class="public-view">
     <header class="public-header container">
-      <a class="brand" href="#" aria-label="Inicio Coffee Moments">
-        <span class="brand-mark" aria-hidden="true">CM</span>
-        <span><strong>Coffee Moments</strong><small>Operado con CaféFlow</small></span>
+      <a class="brand" href="#" aria-label="Inicio Coffee Bucks">
+        <img class="brand-logo brand-logo-public" src="data:image/png;base64,<?!= include('LogoBase64'); ?>" alt="Coffee Bucks — gestión óptima de cafeterías">
       </a>
       <button class="button button-ghost" data-action="focus-login">Ingresar al sistema</button>
     </header>
@@ -21,7 +20,7 @@
       <section class="hero-copy">
         <span class="eyebrow">Operación multisucursal, una sola experiencia</span>
         <h1>Cada taza, cada caja y cada sucursal bajo control.</h1>
-        <p>Un espacio de trabajo diseñado para que Coffee Moments venda rápido, coordine la barra y tome decisiones con información clara.</p>
+        <p>Un espacio de trabajo diseñado para que Coffee Bucks venda rápido, coordine la barra y tome decisiones con información clara.</p>
         <div class="hero-points">
           <span>POS táctil</span><span>Caja por terminal</span><span>Cola de baristas</span><span>Control por sucursal</span>
         </div>
@@ -34,7 +33,7 @@
         </div>
         <form id="login-form">
           <label>Correo corporativo
-            <input id="login-email" type="email" autocomplete="username" value="superadmin@coffeemoments.demo" required>
+            <input id="login-email" type="email" autocomplete="username" value="superadmin@coffeebucks.demo" required>
           </label>
           <label>PIN
             <input id="login-pin" type="password" inputmode="numeric" autocomplete="current-password" minlength="4" maxlength="8" value="1234" required>
@@ -57,8 +56,8 @@
   <div id="app-view" class="app-layout hidden">
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-brand">
-        <span class="brand-mark">CM</span>
-        <span><strong id="sidebar-company">Coffee Moments</strong><small>CaféFlow <?= appVersion ?></small></span>
+        <span class="sidebar-logo-frame"><img class="brand-logo brand-logo-sidebar" src="data:image/png;base64,<?!= include('LogoBase64'); ?>" alt="Coffee Bucks — gestión óptima de cafeterías"></span>
+        <span class="sidebar-product"><strong id="sidebar-company">Coffee Bucks</strong><small>CaféFlow <?= appVersion ?></small></span>
       </div>
       <nav id="main-nav" aria-label="Navegación principal">
         <button data-view="dashboard"><span class="nav-icon">D</span>Resumen</button>

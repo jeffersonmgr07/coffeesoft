@@ -1,10 +1,24 @@
 # Bitácora técnica
 
+## 2026-08-26 · v0.3.0
+
+### Objetivo
+
+Adoptar la identidad provisional Coffee Bucks, documentar el despliegue completo con `clasp` y definir la arquitectura de dominio propio sin exponer Apps Script al navegador.
+
+### Cambios
+
+- Marca demo y credenciales renombradas a Coffee Bucks.
+- Eslogan incorporado: “gestión óptima de cafeterías”.
+- Guía de carga, versionado y despliegue por terminal.
+- Ruta de transición a frontend independiente, gateway y dominio propio.
+- Nota de posicionamiento y riesgo marcario preliminar.
+
 ## 2026-08-26 · v0.2.0
 
 ### Objetivo
 
-Agregar una portada pública real para GitHub Pages y unificar la identidad visual verde de Coffee Moments.
+Agregar una portada pública real para GitHub Pages y unificar la identidad visual verde de Coffee Bucks.
 
 ### Implementado
 
@@ -19,7 +33,7 @@ Agregar una portada pública real para GitHub Pages y unificar la identidad visu
 
 ### Objetivo
 
-Iniciar un sistema single-company para Coffee Moments con múltiples sucursales y flujos mínimos verificables de POS.
+Iniciar un sistema single-company para Coffee Bucks con múltiples sucursales y flujos mínimos verificables de POS.
 
 ### Decisiones
 

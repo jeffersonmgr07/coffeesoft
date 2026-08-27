@@ -1,7 +1,7 @@
 const APP_CONFIG = Object.freeze({
   productName: 'CaféFlow',
-  demoCompanyName: 'Coffee Moments',
-  version: '0.2.0',
+  demoCompanyName: 'Coffee Bucks',
+  version: '0.4.0',
   schemaVersion: '1.0.0',
   locale: 'es-PE',
   timeZone: 'America/Lima',

@@ -22,8 +22,8 @@ function seedDemoData() {
 function seedCompanyAndBranches_(now) {
   appendObject_(SHEETS.COMPANY, {
     id: 'company_coffee_moments',
-    legal_name: 'Coffee Moments S.A.C.',
-    trade_name: 'Coffee Moments',
+    legal_name: 'Coffee Bucks S.A.C.',
+    trade_name: 'Coffee Bucks',
     tax_id: '20123456789',
     currency: 'PEN',
     time_zone: APP_CONFIG.timeZone,
@@ -36,8 +36,8 @@ function seedCompanyAndBranches_(now) {
     updated_at: now
   });
   appendObjects_(SHEETS.BRANCHES, [
-    { id: 'branch_miraflores', code: 'MIR', name: 'Coffee Moments Miraflores', address: 'Av. Demo 450', district: 'Miraflores', time_zone: APP_CONFIG.timeZone, phone: '01 555 0101', status: 'ACTIVE', created_at: now, updated_at: now },
-    { id: 'branch_surco', code: 'SUR', name: 'Coffee Moments Surco', address: 'Av. Demo 880', district: 'Santiago de Surco', time_zone: APP_CONFIG.timeZone, phone: '01 555 0102', status: 'ACTIVE', created_at: now, updated_at: now }
+    { id: 'branch_miraflores', code: 'MIR', name: 'Coffee Bucks Miraflores', address: 'Av. Demo 450', district: 'Miraflores', time_zone: APP_CONFIG.timeZone, phone: '01 555 0101', status: 'ACTIVE', created_at: now, updated_at: now },
+    { id: 'branch_surco', code: 'SUR', name: 'Coffee Bucks Surco', address: 'Av. Demo 880', district: 'Santiago de Surco', time_zone: APP_CONFIG.timeZone, phone: '01 555 0102', status: 'ACTIVE', created_at: now, updated_at: now }
   ]);
   appendObjects_(SHEETS.TERMINALS, [
     { id: 'terminal_mir_01', branch_id: 'branch_miraflores', code: 'MIR-POS-01', name: 'Caja principal Miraflores', status: 'ACTIVE', created_at: now },
@@ -76,13 +76,13 @@ function seedRoles_(now) {
 
 function seedUsers_(now) {
   const users = [
-    ['user_superadmin', 'superadmin@coffeemoments.demo', 'Camila Torres', 'SUPER_ADMIN', 'ALL_BRANCHES', '1234'],
-    ['user_ops', 'operaciones@coffeemoments.demo', 'Diego Vargas', 'ADMIN_GENERAL', 'ALL_BRANCHES', '2345'],
-    ['user_admin_surco', 'admin.surco@coffeemoments.demo', 'Lucía Medina', 'ADMIN_BRANCH', 'SELECTED_BRANCHES', '3456'],
-    ['user_supervisor', 'supervisor@coffeemoments.demo', 'Mateo Rojas', 'SUPERVISOR', 'SELECTED_BRANCHES', '4567'],
-    ['user_cashier_mir', 'cajero.miraflores@coffeemoments.demo', 'Valeria Cruz', 'CASHIER', 'SELECTED_BRANCHES', '5678'],
-    ['user_cashier_sur', 'cajero.surco@coffeemoments.demo', 'Andrés Salas', 'CASHIER', 'SELECTED_BRANCHES', '6789'],
-    ['user_barista_mir', 'barista.miraflores@coffeemoments.demo', 'Nadia Flores', 'BARISTA', 'SELECTED_BRANCHES', '7890']
+    ['user_superadmin', 'superadmin@coffeebucks.demo', 'Camila Torres', 'SUPER_ADMIN', 'ALL_BRANCHES', '1234'],
+    ['user_ops', 'operaciones@coffeebucks.demo', 'Diego Vargas', 'ADMIN_GENERAL', 'ALL_BRANCHES', '2345'],
+    ['user_admin_surco', 'admin.surco@coffeebucks.demo', 'Lucía Medina', 'ADMIN_BRANCH', 'SELECTED_BRANCHES', '3456'],
+    ['user_supervisor', 'supervisor@coffeebucks.demo', 'Mateo Rojas', 'SUPERVISOR', 'SELECTED_BRANCHES', '4567'],
+    ['user_cashier_mir', 'cajero.miraflores@coffeebucks.demo', 'Valeria Cruz', 'CASHIER', 'SELECTED_BRANCHES', '5678'],
+    ['user_cashier_sur', 'cajero.surco@coffeebucks.demo', 'Andrés Salas', 'CASHIER', 'SELECTED_BRANCHES', '6789'],
+    ['user_barista_mir', 'barista.miraflores@coffeebucks.demo', 'Nadia Flores', 'BARISTA', 'SELECTED_BRANCHES', '7890']
   ];
   appendObjects_(SHEETS.USERS, users.map(function (user) {
     const salt = Utilities.getUuid();

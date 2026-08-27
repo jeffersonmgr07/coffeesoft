@@ -14,8 +14,14 @@ Si el producto se vende a otra empresa, se crea otra instalación independiente.
 ## Superficies web
 
 - GitHub Pages (`/index.html`): landing pública y demo visual sin datos reales.
-- Apps Script (`/src/Index.html`): aplicación privada con POS, caja, KDS y dashboards.
+- Apps Script (`/src/Index.html`): aplicación privada actual con POS, caja, KDS y dashboards.
 - `assets/config.js` enlaza la landing con la URL desplegada, pero nunca contiene secretos.
+
+## Dominio propio
+
+Apps Script entrega sus Web Apps mediante una URL de Google y no ofrece enlace nativo de dominio personalizado. La portada puede usar un dominio propio en GitHub Pages, pero eso no cambia la URL de la aplicación operativa.
+
+La evolución recomendada desacopla el frontend operativo de `HtmlService`: se publica como sitio estático en `app.dominio.com`, consume una API JSON y un gateway server-side reenvía las solicitudes al backend Apps Script. El navegador no recibe la URL de Apps Script. En esta fase, Google Sheets puede conservarse como base; en una fase de mayor concurrencia se migra el repositorio a una base transaccional.
 
 ## Jerarquía
 
